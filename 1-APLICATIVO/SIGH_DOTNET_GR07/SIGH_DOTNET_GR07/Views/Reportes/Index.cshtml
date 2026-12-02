@@ -1,0 +1,35 @@
+@* Módulo REPORTES (opción R001): pestañas por reporte con filtros, búsqueda, vista previa y archivos PDF / Excel *@
+
+<section class="encabezado-pagina">
+    <div>
+        <div class="antetitulo">Reportes · R001</div>
+        <h1>Reportes de personal</h1>
+        <p>Abra un reporte, marque los filtros que necesite y genere la vista previa. Se exporta a PDF (iTextSharp), a Excel (ClosedXML) o se imprime directamente.</p>
+    </div>
+</section>
+
+<div class="barra-reportes">
+    <div class="pestanas-rep" id="pestanas" role="tablist">
+        <button class="tab activa" type="button" data-hoja="inicio"><i class="bi bi-file-earmark-text"></i> Reportes</button>
+        <button class="nueva" type="button" id="btnNueva" title="Abrir otro reporte"><i class="bi bi-plus-lg"></i></button>
+    </div>
+    <div class="buscar-reporte">
+        <label for="cmbReporte">Buscar reporte:</label>
+        <select class="custom-select custom-select-sm" id="cmbReporte">
+            <option value="">Seleccionar reporte...</option>
+        </select>
+    </div>
+</div>
+
+<div id="hojas">
+    <div class="hoja activa" data-hoja="inicio">
+        <div class="rejilla-reportes" id="tarjetas"></div>
+    </div>
+</div>
+
+@* Marco oculto para la impresión directa del PDF *@
+<iframe id="marcoImpresion" title="Impresión" style="position:fixed;right:0;bottom:0;width:0;height:0;border:0"></iframe>
+
+@section Scripts {
+<script src="~/js/reportes.js" asp-append-version="true"></script>
+}

@@ -1,0 +1,74 @@
+﻿SIGH - Hospital General Monster Salud
+Talleres Login, CRUD MVC y Reportes con ASP.NET Core y SQL Server - Grupo GR07
+Integrantes: Victor Guano, Jeanco Matias
+
+1. Base de datos
+   - Abrir SQL Server Management Studio y conectarse a localhost
+     (Autenticación de SQL Server, usuario ariel).
+   - Abrir BD_MONSTER_GR07_SQLSERVER.sql y ejecutarlo con F5.
+     Crea la base bd_monster_gr07 con las tablas del subsistema de Seguridad y los datos de prueba.
+   - Después abrir CREAR_MODULO_PERSONAL_SQLSERVER.sql y ejecutarlo con F5.
+     Crea PEDEP_DEPAR y PECAR_CARGO y el menú PERSONAL (Administrar departamentos y cargos).
+   - Si la base ya existía con Admisión, Clínica y Farmacia, ejecutar LIMPIAR_MODULOS_NO_SEGURIDAD_SQLSERVER.sql.
+
+2. Aplicación
+   - Abrir SIGH_DOTNET_GR07.sln con Visual Studio 2026 (.NET 10).
+   - La cadena de conexión está en appsettings.json -> ConnectionStrings:ConexionSQLServer.
+   - Ejecutar con el perfil "http" (F5). Se abre http://localhost:5207
+
+3. Usuarios de prueba (contraseña de todos: Monster2026)
+   admin      ADMINISTRADOR DEL SISTEMA  (personal, usuarios, perfiles y auditoría)
+   mtorres    MEDICO                     (consulta externa y citas)
+   aguerrero  ENFERMERO                  (signos vitales) - tiene 1 intento fallido
+   landrade   FARMACEUTICO               (dispensación) - cuenta bloqueada
+
+4. Correo (opcional)
+   Si se llenan Correo:Usuario y Correo:Clave en appsettings.json (cuenta Gmail con
+   contraseña de aplicación), el enlace de recuperación se envía por correo. Si no, el enlace
+   se muestra en pantalla y en la ventana de salida de Visual Studio.
+
+5. Taller 3: Reportes (opción R001, menú REPORTES > Reportes de personal)
+   - Al arrancar, la aplicación crea sola la opción R001 y se la da al perfil ADM.
+     También se puede crear con CREAR_MODULO_REPORTES_SQLSERVER.sql.
+   - Paquetes NuGet nuevos (Visual Studio los restaura al compilar):
+       iTextSharp.LGPLv2.Core  -> PDF (misma librería iTextSharp del proyecto de referencia)
+       ClosedXML               -> Excel (.xlsx)
+   - Reportes: Departamentos (gráfico de barras), Cargos por departamento (subtotales),
+     Listado de empleados (gráfico de pastel) y Ficha del empleado.
+   - Cada reporte se abre en su pestaña: filtros con casilla + combo, búsqueda en todos los
+     campos, vista previa paginada, PDF, Excel, Imprimir y Limpiar filtros.
+   - Cada archivo generado queda en la auditoría (módulo REPORTES, operación GENERAR REPORTE).
+
+6. Foto del empleado (Personal > Mantenimiento de empleados)
+   - Recuadro «Subir foto de empleado» junto al código y los nombres: clic (o botón Elegir)
+     abre el explorador para escoger la imagen; también se puede arrastrar al recuadro.
+   - JPG, PNG o WEBP de hasta 2 MB. Se guarda al presionar Guardar o Actualizar y se ve al
+     seleccionar el empleado. «Quitar» la elimina. Queda en la auditoría (SUBIR FOTO EMPLEADO).
+   - Tabla PEFOT_FOTO: la aplicación la crea sola al arrancar. También se puede crear con
+     CREAR_FOTO_EMPLEADO_SQLSERVER.sql.
+
+7. Datos ampliados del empleado (igual que el proyecto Java)
+   - Inf personal: tipo de sangre, peso (kg) y estatura (m), obligatorios al guardar.
+   - Inf profesional: grilla de datos académicos (nivel de estudio, institución, título).
+   - Inf contacto: grilla de datos familiares (parentesco, apellidos, nombres, fecha de nacimiento).
+   - Cada pestaña muestra su Resumen. «Imprimir» abre la ficha PDF del empleado seleccionado y
+     «Listado PDF» el listado de empleados con el filtro de estado.
+   - Reportes: nuevo filtro Tipo de sangre en Listado de empleados; la Ficha del empleado
+     incluye tipo de sangre, peso, estatura, datos académicos y familiares.
+   - Tablas nuevas PETSA_TIPSA, PENIV_NIVEL, PEPAR_PAREN, PEACA_ACADE y PEFAM_FAMIL y columnas
+     nuevas en PEEMP_EMPLE: la aplicación las crea solas al arrancar. También se pueden crear con
+     CREAR_DATOS_EMPLEADO_SQLSERVER.sql.
+
+8. Taller 4: Asignar usuarios a perfil (opción S004, menú SEGURIDAD)
+   - Al arrancar, la aplicación crea sola la opción S004 y se la da al perfil ADM. También crea las
+     cuentas dmorales y pchavez (contraseña Monster2026) sin perfil, para probar la asignación.
+   - Se elige un perfil a la izquierda y se mueven usuarios entre «Usuarios disponibles» y
+     «Usuarios con el perfil» con los botones » › ‹ «, doble clic o el buscador. Guardar cambios
+     muestra un resumen y pide confirmación; Deshacer vuelve a lo guardado.
+   - Reglas: un perfil vigente por usuario (el anterior queda con fecha de retiro en XEUXP_USUPE);
+     el usuario retirado queda sin perfil y no puede iniciar sesión; no se puede cambiar el propio
+     perfil ni dejar ADM sin usuarios; no se asigna perfil a cuentas inactivas.
+   - Cada cambio queda en la auditoría (ASIGNAR PERFIL / RETIRAR PERFIL).
+   - Archivos: Services/AsignacionPerfilServicio.cs, Controllers/AsignacionPerfilApiController.cs,
+     Views/Seguridad/Asignacion.cshtml (+ Dtos.cs, SeguridadController.cs, Program.cs,
+     MenuServicio.cs, DatosIniciales.cs y wwwroot/css/sigh.css).

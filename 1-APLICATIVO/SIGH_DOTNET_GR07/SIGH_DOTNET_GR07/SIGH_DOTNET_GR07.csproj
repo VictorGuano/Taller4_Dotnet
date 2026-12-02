@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>SIGH_DOTNET_GR07</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.8" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.8" />
+    <!-- Taller 3: reportes. iTextSharp (igual que el proyecto de referencia) para PDF y ClosedXML para Excel -->
+    <PackageReference Include="iTextSharp.LGPLv2.Core" Version="3.8.6" />
+    <PackageReference Include="ClosedXML" Version="0.105.0" />
+    <!-- Versión actualizada de una dependencia de iTextSharp (la que trae tiene avisos de seguridad) -->
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
+  </ItemGroup>
+
+</Project>

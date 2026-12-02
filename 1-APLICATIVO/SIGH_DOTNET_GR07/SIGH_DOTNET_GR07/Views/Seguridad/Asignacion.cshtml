@@ -1,0 +1,250 @@
+﻿@* Taller 4 (opción S004): asignar usuarios a un perfil con un picklist (XEUXP_USUPE) *@
+
+<section class="encabezado-pagina">
+    <div>
+        <div class="antetitulo">Seguridad · S004</div>
+        <h1>Asignar usuarios a perfil</h1>
+        <p>Elija un perfil y mueva los usuarios entre las dos listas. Cada usuario tiene un solo perfil vigente: al asignarlo aquí, su perfil anterior se retira y queda en el historial.</p>
+    </div>
+</section>
+
+<div class="row">
+    <div class="col-lg-3 mb-4">
+        <div id="listaPerfiles"><div class="panel vacio">Cargando perfiles...</div></div>
+    </div>
+    <div class="col-lg-9 mb-4">
+        <div class="panel">
+            <div class="d-flex justify-content-between align-items-start flex-wrap" style="gap:12px">
+                <div>
+                    <h2 id="perfilTitulo">Seleccione un perfil</h2>
+                    <p class="bajada" id="perfilDetalle">Haga clic en un usuario para seleccionarlo (doble clic lo mueve).</p>
+                </div>
+                <div class="acciones">
+                    <button class="btn btn-suave btn-sm" type="button" id="btnDeshacer" disabled><i class="bi bi-arrow-counterclockwise mr-1"></i> Deshacer</button>
+                    <button class="btn btn-sigh btn-sm" type="button" id="btnGuardar" disabled><i class="bi bi-save mr-1"></i> Guardar cambios</button>
+                </div>
+            </div>
+
+            <div class="picklist mt-3">
+                <div class="picklist-lista">
+                    <div class="picklist-cabecera">
+                        <strong><span><i class="bi bi-people mr-1"></i> Usuarios disponibles</span><span class="etiqueta etiqueta-gris" id="totalDisponibles">0</span></strong>
+                        <input class="form-control form-control-sm" id="buscarDisponibles" placeholder="Buscar usuario, nombre o cédula">
+                    </div>
+                    <ul class="picklist-items" id="disponibles"></ul>
+                </div>
+                <div class="picklist-botones">
+                    <button class="btn btn-suave" type="button" id="btnTodosDerecha" title="Asignar todos"><i class="bi bi-chevron-double-right"></i></button>
+                    <button class="btn btn-sigh" type="button" id="btnDerecha" title="Asignar seleccionados"><i class="bi bi-chevron-right"></i></button>
+                    <button class="btn btn-sigh" type="button" id="btnIzquierda" title="Retirar seleccionados"><i class="bi bi-chevron-left"></i></button>
+                    <button class="btn btn-suave" type="button" id="btnTodosIzquierda" title="Retirar todos"><i class="bi bi-chevron-double-left"></i></button>
+                </div>
+                <div class="picklist-lista">
+                    <div class="picklist-cabecera">
+                        <strong><span><i class="bi bi-person-check mr-1"></i> Usuarios con el perfil</span><span class="etiqueta etiqueta-azul" id="totalAsignados">0</span></strong>
+                        <input class="form-control form-control-sm" id="buscarAsignados" placeholder="Buscar usuario, nombre o cédula">
+                    </div>
+                    <ul class="picklist-items" id="asignados"></ul>
+                </div>
+            </div>
+            <p class="text-suave mt-3 mb-0" style="font-size:13px">
+                <i class="bi bi-info-circle"></i> Los usuarios marcados en amarillo tienen cambios sin guardar. Un usuario retirado queda sin perfil y no podrá iniciar sesión hasta recibir uno nuevo.
+            </p>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    const API = "/seguridad/asignacion/api";
+    const YO = @Json.Serialize(UsuarioSesion.Desde(User)!.CodigoUsuario);
+    let perfiles = [];
+    let seleccionado = null;
+    let original = { disponibles: [], asignados: [] };   // como está en la base de datos
+    let izquierda = [];                                    // lista de trabajo (picklist)
+    let derecha = [];
+    const marcados = new Set();
+
+    document.addEventListener("DOMContentLoaded", cargarPerfiles);
+
+    async function cargarPerfiles() {
+        try {
+            perfiles = await SIGH.api(API + "/perfiles");
+            if (!seleccionado && perfiles.length) { seleccionado = perfiles[0].codigoPerfil; }
+            pintarPerfiles();
+            await cargarPicklist();
+        } catch (e) {
+            SIGH.error(e.message);
+        }
+    }
+
+    function pintarPerfiles() {
+        document.getElementById("listaPerfiles").innerHTML = perfiles.map(function (p) {
+            return '<button type="button" class="perfil-tab' + (p.codigoPerfil === seleccionado ? " activo" : "") + '" data-perfil="' + SIGH.esc(p.codigoPerfil) + '">'
+                + '<strong>' + SIGH.esc(p.codigoPerfil + " · " + p.descripcionPerfil) + '</strong>'
+                + '<span>' + p.usuariosActivos + ' usuario(s) asignados</span>'
+                + '</button>';
+        }).join("");
+    }
+
+    async function cargarPicklist() {
+        const datos = await SIGH.api(API + "/" + encodeURIComponent(seleccionado));
+        original = datos;
+        izquierda = datos.disponibles.slice();
+        derecha = datos.asignados.slice();
+        marcados.clear();
+        const p = perfiles.find(function (x) { return x.codigoPerfil === seleccionado; });
+        document.getElementById("perfilTitulo").textContent = datos.codigoPerfil + " · " + datos.descripcionPerfil;
+        document.getElementById("perfilDetalle").textContent = (p && p.observaciones) || "Sin observaciones.";
+        pintarListas();
+    }
+
+    function hayCambios() {
+        const antes = original.asignados.map(function (u) { return u.codigoUsuario; }).sort().join(",");
+        const ahora = derecha.map(function (u) { return u.codigoUsuario; }).sort().join(",");
+        return antes !== ahora;
+    }
+
+    function estaEnOriginal(lista, codigo) {
+        return original[lista].some(function (u) { return u.codigoUsuario === codigo; });
+    }
+
+    function item(u, lado) {
+        const cambio = !estaEnOriginal(lado, u.codigoUsuario);
+        const bloqueado = u.codigoUsuario === YO;
+        const estado = u.codigoEstado === "A" ? "etiqueta-verde" : (u.codigoEstado === "B" ? "etiqueta-ambar" : "etiqueta-roja");
+        const perfil = lado === "disponibles"
+            ? '<span class="etiqueta ' + (u.codigoPerfilActual ? "etiqueta-gris" : "etiqueta-roja") + '">' + SIGH.esc(u.codigoPerfilActual || "Sin perfil") + '</span>'
+            : '<span class="etiqueta ' + estado + '">' + SIGH.esc(u.descripcionEstado) + '</span>';
+        return '<li class="picklist-item' + (marcados.has(u.codigoUsuario) ? " seleccionado" : "") + (cambio ? " cambio" : "") + (bloqueado ? " bloqueado" : "") + '"'
+            + ' data-usuario="' + SIGH.esc(u.codigoUsuario) + '" title="' + (bloqueado ? "No puede cambiar su propio perfil" : "") + '">'
+            + '<div><strong>' + SIGH.esc(u.codigoUsuario) + '</strong><small>' + SIGH.esc(u.nombreEmpleado) + ' · ' + SIGH.esc(u.cedula) + '</small></div>'
+            + '<div>' + perfil + '</div></li>';
+    }
+
+    function filtrar(lista, texto) {
+        texto = texto.trim().toLowerCase();
+        if (!texto) { return lista; }
+        return lista.filter(function (u) {
+            return (u.codigoUsuario + " " + u.nombreEmpleado + " " + u.cedula).toLowerCase().indexOf(texto) >= 0;
+        });
+    }
+
+    function ordenar(lista) {
+        lista.sort(function (a, b) { return a.codigoUsuario.localeCompare(b.codigoUsuario); });
+    }
+
+    function pintarListas() {
+        ordenar(izquierda);
+        ordenar(derecha);
+        const izq = filtrar(izquierda, document.getElementById("buscarDisponibles").value);
+        const der = filtrar(derecha, document.getElementById("buscarAsignados").value);
+        document.getElementById("disponibles").innerHTML = izq.length
+            ? izq.map(function (u) { return item(u, "disponibles"); }).join("")
+            : '<li class="vacio">No hay usuarios disponibles</li>';
+        document.getElementById("asignados").innerHTML = der.length
+            ? der.map(function (u) { return item(u, "asignados"); }).join("")
+            : '<li class="vacio">Ningún usuario tiene este perfil</li>';
+        document.getElementById("totalDisponibles").textContent = izquierda.length;
+        document.getElementById("totalAsignados").textContent = derecha.length;
+        const cambios = hayCambios();
+        document.getElementById("btnGuardar").disabled = !cambios;
+        document.getElementById("btnDeshacer").disabled = !cambios;
+    }
+
+    function mover(desde, hacia, codigos) {
+        codigos.forEach(function (codigo) {
+            if (codigo === YO) { return; }
+            const i = desde.findIndex(function (u) { return u.codigoUsuario === codigo; });
+            if (i >= 0) { hacia.push(desde.splice(i, 1)[0]); }
+        });
+        marcados.clear();
+        pintarListas();
+    }
+
+    function seleccionadosDe(lista) {
+        return lista.filter(function (u) { return marcados.has(u.codigoUsuario); }).map(function (u) { return u.codigoUsuario; });
+    }
+
+    function visibles(lista, idBuscador) {
+        return filtrar(lista, document.getElementById(idBuscador).value).map(function (u) { return u.codigoUsuario; });
+    }
+
+    ["disponibles", "asignados"].forEach(function (id) {
+        const ul = document.getElementById(id);
+        ul.addEventListener("click", function (evento) {
+            const li = evento.target.closest("[data-usuario]");
+            if (!li || li.classList.contains("bloqueado")) { return; }
+            const codigo = li.getAttribute("data-usuario");
+            if (marcados.has(codigo)) { marcados.delete(codigo); } else { marcados.add(codigo); }
+            li.classList.toggle("seleccionado");
+        });
+        ul.addEventListener("dblclick", function (evento) {
+            const li = evento.target.closest("[data-usuario]");
+            if (!li || li.classList.contains("bloqueado")) { return; }
+            const codigo = li.getAttribute("data-usuario");
+            if (id === "disponibles") { mover(izquierda, derecha, [codigo]); } else { mover(derecha, izquierda, [codigo]); }
+        });
+    });
+
+    document.getElementById("btnDerecha").addEventListener("click", function () { mover(izquierda, derecha, seleccionadosDe(izquierda)); });
+    document.getElementById("btnIzquierda").addEventListener("click", function () { mover(derecha, izquierda, seleccionadosDe(derecha)); });
+    document.getElementById("btnTodosDerecha").addEventListener("click", function () { mover(izquierda, derecha, visibles(izquierda, "buscarDisponibles")); });
+    document.getElementById("btnTodosIzquierda").addEventListener("click", function () { mover(derecha, izquierda, visibles(derecha, "buscarAsignados")); });
+    document.getElementById("buscarDisponibles").addEventListener("input", pintarListas);
+    document.getElementById("buscarAsignados").addEventListener("input", pintarListas);
+
+    document.getElementById("listaPerfiles").addEventListener("click", async function (evento) {
+        const boton = evento.target.closest("[data-perfil]");
+        if (!boton) { return; }
+        if (hayCambios()) {
+            const r = await Swal.fire({
+                icon: "warning", title: "Hay cambios sin guardar",
+                text: "Si cambia de perfil se perderán los movimientos del picklist.",
+                showCancelButton: true, confirmButtonText: "Descartar y continuar", cancelButtonText: "Quedarme"
+            });
+            if (!r.isConfirmed) { return; }
+        }
+        seleccionado = boton.getAttribute("data-perfil");
+        pintarPerfiles();
+        try { await cargarPicklist(); } catch (e) { SIGH.error(e.message); }
+    });
+
+    document.getElementById("btnDeshacer").addEventListener("click", function () {
+        izquierda = original.disponibles.slice();
+        derecha = original.asignados.slice();
+        marcados.clear();
+        pintarListas();
+    });
+
+    document.getElementById("btnGuardar").addEventListener("click", async function () {
+        const nuevos = derecha.filter(function (u) { return !estaEnOriginal("asignados", u.codigoUsuario); });
+        const retirados = izquierda.filter(function (u) { return estaEnOriginal("asignados", u.codigoUsuario); });
+        let detalle = "";
+        if (nuevos.length) {
+            detalle += "<p><strong>Se asignará el perfil " + SIGH.esc(seleccionado) + " a:</strong><br>"
+                + nuevos.map(function (u) { return SIGH.esc(u.codigoUsuario) + (u.codigoPerfilActual ? " (deja " + SIGH.esc(u.codigoPerfilActual) + ")" : " (sin perfil)"); }).join("<br>") + "</p>";
+        }
+        if (retirados.length) {
+            detalle += "<p><strong>Quedarán sin perfil:</strong><br>" + retirados.map(function (u) { return SIGH.esc(u.codigoUsuario); }).join("<br>") + "</p>";
+        }
+        const r = await Swal.fire({
+            icon: "question", title: "¿Guardar la asignación?", html: detalle,
+            showCancelButton: true, confirmButtonText: '<i class="bi bi-save"></i> Guardar', cancelButtonText: "Cancelar",
+            confirmButtonColor: "#0b5cad"
+        });
+        if (!r.isConfirmed) { return; }
+        try {
+            const res = await SIGH.api(API + "/" + encodeURIComponent(seleccionado), {
+                method: "PUT", body: { usuarios: derecha.map(function (u) { return u.codigoUsuario; }) }
+            });
+            perfiles = await SIGH.api(API + "/perfiles");
+            pintarPerfiles();
+            await cargarPicklist();
+            SIGH.exito("Asignación guardada", res.mensaje);
+        } catch (e) {
+            SIGH.error(e.message);
+        }
+    });
+</script>
+}
